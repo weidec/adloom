@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090b0e">
+  <meta name="description" content="AdLoom — 本地运行的付费投放预算、单元经济与 A/B 实验作战室。用可解释的饱和响应曲线重排预算。">
+  <title>AdLoom · 付费投放预算与实验作战室</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="AdLoom 首页">
+        <span class="brand-glyph" aria-hidden="true">
+          <svg viewBox="0 0 44 44" role="presentation">
+            <rect x="1" y="1" width="42" height="42" rx="11" fill="#d7ff4f"/>
+            <path d="M11.5 31.5 22 11l10.5 20.5M16.4 24.2h11.2" fill="none" stroke="#0b0e10" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="35.2" cy="12.2" r="2.1" fill="#0b0e10"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-word">ADLOOM<span class="brand-mark">/</span></span>
+          <span class="brand-cn">付费投放预算与实验作战室</span>
+        </span>
+      </a>
+
+      <div class="topbar-right">
+        <span class="local-badge" title="所有计算都在本机 Python 服务完成，页面不加载外部资源，也不上传数据。">
+          <span class="local-dot" aria-hidden="true"></span>
+          LOCAL <span class="local-sep">/</span> 本地计算
+        </span>
+        <button class="btn btn-quiet" id="btn-demo" type="button" title="恢复虚构演示方案">
+          <span aria-hidden="true">↺</span> 载入演示
+        </button>
+        <div class="export-actions" role="group" aria-label="导出当前投放方案">
+          <button class="btn btn-outline" id="btn-export-csv" type="button">导出 CSV</button>
+          <button class="btn btn-solid" id="btn-export-md" type="button">导出 Markdown <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="tab-rail">
+      <nav class="tabs" role="tablist" aria-label="作战室模块">
+        <button class="tab is-active" id="tab-btn-allocate" type="button" role="tab" aria-selected="true" aria-controls="panel-allocate" tabindex="0" data-tab="allocate">
+          <span class="tab-num">01</span>
+          <span class="tab-label">预算分配</span>
+          <span class="tab-en">ALLOCATE</span>
+        </button>
+        <button class="tab" id="tab-btn-unit" type="button" role="tab" aria-selected="false" aria-controls="panel-unit" tabindex="-1" data-tab="unit">
+          <span class="tab-num">02</span>
+          <span class="tab-label">单元经济</span>
+          <span class="tab-en">UNIT ECONOMICS</span>
+        </button>
+        <button class="tab" id="tab-btn-experiment" type="button" role="tab" aria-selected="false" aria-controls="panel-experiment" tabindex="-1" data-tab="experiment">
+          <span class="tab-num">03</span>
+          <span class="tab-label">A/B 实验</span>
+          <span class="tab-en">EXPERIMENT LAB</span>
+        </button>
+      </nav>
+      <div class="context-chip is-demo" id="context-chip" title="当前方案状态">
+        <span class="context-dot" aria-hidden="true"></span>
+        <span id="context-text">正在载入演示方案…</span>
+        <span class="calc-indicator" id="calc-indicator" hidden><span class="calc-spin" aria-hidden="true"></span>计算中</span>
+      </div>
+    </div>
+
+    <main id="main" class="main-content">
+      <!-- ============================================================ ALLOCATE -->
+      <section class="panel is-active" id="panel-allocate" role="tabpanel" aria-labelledby="tab-btn-allocate">
+        <div class="section-hero allocation-hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> ALLOCATION DESK · 预算作战室</div>
+            <h1>把每一块钱，放到<br><span class="accent-serif">边际回报最高</span>的地方。</h1>
+            <p class="hero-lede">用可解释的饱和响应曲线重排月度预算。不是猜爆款，而是算清楚每一次加仓与削减的边际代价。</p>
+            <div class="hero-badges">
+              <span class="demo-stamp is-demo" id="demo-stamp"><span class="demo-dot" aria-hidden="true"></span><span id="demo-stamp-text">正在载入虚构演示数据…</span></span>
+              <span class="hero-fact">响应模型 <code>saturation-v1</code></span>
+              <span class="hero-fact">确定性 · 可复现</span>
+            </div>
+          </div>
+
+          <div class="budget-dial" aria-label="总预算控制台">
+            <div class="budget-dial-top">
+              <span class="mini-label">本月可分配总预算</span>
+              <span class="mono-tag">BUDGET CAP</span>
+            </div>
+            <label class="budget-input-wrap" for="budget-input">
+              <span class="budget-currency" aria-hidden="true">¥</span>
+              <input class="budget-input" id="budget-input" type="number" min="0" step="1000" inputmode="decimal" value="300000" aria-label="本月可分配总预算（人民币）">
+              <span class="budget-unit">CNY / 月</span>
+            </label>
+            <div class="budget-shortcuts" role="group" aria-label="快速调整总预算">
+              <button class="chip-btn" type="button" data-budget-action="cut">−10%</button>
+              <button class="chip-btn chip-btn-center" type="button" data-budget-action="reset">回到基准盘</button>
+              <button class="chip-btn" type="button" data-budget-action="raise">+10%</button>
+            </div>
+            <div class="budget-meta">
+              <span>基准盘合计 <strong id="budget-base-sum">—</strong></span>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span id="budget-channel-count">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="error-banner" id="plan-error" role="alert" hidden></div>
+
+        <section class="kpi-strip plan-dependent" id="kpi-strip" aria-label="优化摘要">
+          <article class="kpi kpi-primary" id="kpi-profit-card">
+            <div class="kpi-head"><span class="kpi-index">01</span><span class="kpi-label">优化后贡献利润</span><span class="help-dot" title="广告后贡献利润 = 收入 × 毛利率 − 广告花费。">?</span></div>
+            <div class="kpi-value" id="kpi-profit">—</div>
+            <div class="kpi-sub" id="kpi-profit-sub">等待模型结果</div>
+          </article>
+          <article class="kpi" id="kpi-equal-card">
+            <div class="kpi-head"><span class="kpi-index">02</span><span class="kpi-label">对比等额均分 · 增量毛利</span><span class="help-dot" title="预算相同的情况下，优化方案的预计毛利减去把总预算平均分给每个启用渠道的预计毛利。">?</span></div>
+            <div class="kpi-value" id="kpi-equal">—</div>
+            <div class="kpi-sub" id="kpi-equal-sub">—</div>
+          </article>
+          <article class="kpi" id="kpi-prop-card">
+            <div class="kpi-head"><span class="kpi-index">03</span><span class="kpi-label">对比基准比例 · 增量毛利</span><span class="help-dot" title="按各渠道基准月预算占比重新标定到总预算的朴素基线；总预算等于基准盘合计时，它等于当前配置。">?</span></div>
+            <div class="kpi-value" id="kpi-prop">—</div>
+            <div class="kpi-sub" id="kpi-prop-sub">—</div>
+          </article>
+          <article class="kpi kpi-reserve" id="kpi-reserve-card">
+            <div class="kpi-head"><span class="kpi-index">04</span><span class="kpi-label">预留预算</span><span class="help-dot" title="优化器允许不花完预算：当所有渠道下一元的边际毛利都低于 ¥1 时，强行花完会减少贡献利润。">?</span></div>
+            <div class="kpi-value" id="kpi-reserve">—</div>
+            <div class="kpi-sub" id="kpi-reserve-sub">—</div>
+          </article>
+        </section>
+
+        <div class="analysis-grid plan-dependent" id="analysis-grid">
+          <article class="card shift-card">
+            <header class="card-head">
+              <div>
+                <div class="eyebrow-small">ALLOCATION SHIFT</div>
+                <h2>预算重排</h2>
+              </div>
+              <p class="card-note">条带宽度 = 花费 ÷ 较高基准，<br>不是各方案内部占比。</p>
+            </header>
+            <div class="shift-legend" id="shift-legend" aria-label="渠道图例"></div>
+            <div class="shift-bars" id="allocation-bars"></div>
+            <div class="shift-callout" id="shift-callout"></div>
+            <div class="comparison-wrap" id="comparison-table"></div>
+          </article>
+
+          <article class="card curve-card">
+            <header class="card-head">
+              <div>
+                <div class="eyebrow-small">RESPONSE CURVE</div>
+                <h2>响应曲线</h2>
+              </div>
+              <span class="mono-tag">ORDERS = K · (1 − e<sup>−S/λ</sup>)</span>
+            </header>
+            <div class="channel-pills" id="curve-tabs" role="tablist" aria-label="选择要查看的渠道响应曲线"></div>
+            <div class="curve-wrap" id="curve-svg-wrap">
+              <svg class="chart-svg curve-svg" id="curve-svg" viewBox="0 0 620 318" role="img" aria-label="渠道响应曲线"></svg>
+              <div class="curve-tooltip" id="curve-tooltip" hidden></div>
+            </div>
+            <p class="curve-caption" id="curve-caption">—</p>
+            <div class="curve-stats" id="curve-stats"></div>
+          </article>
+        </div>
+
+        <article class="card editor-card">
+          <header class="card-head editor-head">
+            <div>
+              <div class="eyebrow-small">INPUT DESK · WHAT IF</div>
+              <h2>渠道假设 <span class="head-count" id="editor-count"></span></h2>
+            </div>
+            <div class="editor-head-actions">
+              <span class="editor-hint">改任何一个数，模型立即重算</span>
+              <button class="btn btn-outline btn-small" id="btn-add-channel" type="button"><span aria-hidden="true">＋</span> 添加渠道</button>
+            </div>
+          </header>
+          <div class="editor-scroll">
+            <div class="channel-table" role="group" aria-label="渠道假设编辑器">
+              <div class="channel-row channel-table-head" aria-hidden="true">
+                <div>渠道 / 状态</div>
+                <div>基准月预算</div>
+                <div>计价模型</div>
+                <div>成本假设</div>
+                <div>CTR</div>
+                <div>点击转化率</div>
+                <div>客单价 AOV</div>
+                <div>毛利率</div>
+                <div>可拓展空间</div>
+              </div>
+              <div id="channel-rows"></div>
+            </div>
+          </div>
+          <div class="editor-foot">
+            <p><span class="foot-mark">i</span> 单位：成本与 AOV 为人民币元；CPM 成本按每千次曝光计。基准预算既是当前配置，也是响应曲线经过的标定点。可拓展空间 = 潜在订单相对基准订单的上限倍数。</p>
+            <span class="editor-total">基准盘合计 <strong id="editor-total">—</strong></span>
+          </div>
+        </article>
+
+        <section class="warnings-section plan-dependent" id="warnings-section" aria-live="polite"></section>
+
+        <article class="card ledger-card plan-dependent">
+          <header class="card-head ledger-head">
+            <div>
+              <div class="eyebrow-small">CHANNEL LEDGER</div>
+              <h2>分配明细</h2>
+            </div>
+            <div class="ledger-legend">
+              <span class="tone-chip tone-good">正贡献</span>
+              <span class="tone-chip tone-bad">负贡献</span>
+              <span class="ledger-rule">边际 ROI = 下一元花费的增量毛利 − 1</span>
+            </div>
+          </header>
+          <div class="table-scroll">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th scope="col">渠道 / 假设</th>
+                  <th scope="col" class="num">基准预算</th>
+                  <th scope="col" class="num">优化预算</th>
+                  <th scope="col" class="num">预计订单</th>
+                  <th scope="col" class="num">预计收入</th>
+                  <th scope="col" class="num">预计毛利</th>
+                  <th scope="col" class="num">贡献利润</th>
+                  <th scope="col" class="num">ROAS</th>
+                  <th scope="col" class="num">边际毛利 / ¥</th>
+                  <th scope="col" class="num">边际 ROI</th>
+                  <th scope="col">动作</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+              <tfoot id="ledger-foot"></tfoot>
+            </table>
+          </div>
+          <div class="ledger-note" id="ledger-note">—</div>
+        </article>
+      </section>
+
+      <!-- ============================================================ UNIT -->
+      <section class="panel" id="panel-unit" role="tabpanel" aria-labelledby="tab-btn-unit" hidden>
+        <div class="section-hero compact-hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> UNIT ECONOMICS · 单元经济</div>
+            <h1>先算清每一单，<br><span class="accent-serif">再决定要不要放量。</span></h1>
+            <p class="hero-lede">从 CPC / CPM 折算出有效获客成本，拆开 ROAS、ROI、CAC 与保本边界。口径与预算分配器完全一致。</p>
+          </div>
+          <div class="unit-source-panel">
+            <div class="source-head"><span class="mini-label">从当前预算方案带入</span><span class="mono-tag">LOAD A CHANNEL</span></div>
+            <div class="source-chips" id="unit-source-chips" role="group" aria-label="选择渠道带入单元经济"></div>
+            <p class="source-note" id="unit-source-note">选择渠道后，会带入其基准预算与成本假设。</p>
+          </div>
+        </div>
+
+        <div class="unit-grid">
+          <aside class="card unit-form-card">
+            <header class="card-head">
+              <div>
+                <div class="eyebrow-small">ASSUMPTIONS</div>
+                <h2>成本假设</h2>
+              </div>
+              <span class="mono-tag">PER MONTH</span>
+            </header>
+            <div class="unit-form" id="unit-form">
+              <label class="form-field form-field-wide">
+                <span class="field-label">月度投放预算</span>
+                <span class="input-shell input-shell-lg"><span class="affix">¥</span><input id="unit-spend" type="number" min="0" step="1000" inputmode="decimal" aria-label="月度投放预算"><span class="suffix">元</span></span>
+              </label>
+              <div class="form-field form-field-wide">
+                <span class="field-label" id="unit-model-label">计价模型</span>
+                <div class="seg-control seg-wide" role="group" aria-labelledby="unit-model-label">
+                  <button class="seg-btn is-active" type="button" data-unit-model="cpc" aria-pressed="true">CPC · 按点击</button>
+                  <button class="seg-btn" type="button" data-unit-model="cpm" aria-pressed="false">CPM · 按千次曝光</button>
+                </div>
+              </div>
+              <label class="form-field">
+                <span class="field-label" id="unit-cost-label">CPC 成本</span>
+                <span class="input-shell"><span class="affix">¥</span><input id="unit-cost" type="number" min="0" step="0.01" inputmode="decimal" aria-label="单位成本假设"><span class="suffix" id="unit-cost-suffix">/ 点击</span></span>
+              </label>
+              <label class="form-field" id="unit-ctr-field">
+                <span class="field-label">点击率 CTR</span>
+                <span class="input-shell"><input id="unit-ctr" type="number" min="0" step="0.1" inputmode="decimal" aria-label="点击率 CTR（百分比）"><span class="suffix">%</span></span>
+              </label>
+              <label class="form-field">
+                <span class="field-label">点击 → 成交转化率</span>
+                <span class="input-shell"><input id="unit-cvr" type="number" min="0" step="0.1" inputmode="decimal" aria-label="点击转化率（百分比）"><span class="suffix">%</span></span>
+              </label>
+              <label class="form-field">
+                <span class="field-label">客单价 AOV</span>
+                <span class="input-shell"><span class="affix">¥</span><input id="unit-aov" type="number" min="0" step="10" inputmode="decimal" aria-label="客单价 AOV"><span class="suffix">/ 单</span></span>
+              </label>
+              <label class="form-field">
+                <span class="field-label">毛利率</span>
+                <span class="input-shell"><input id="unit-margin" type="number" min="0" max="100" step="1" inputmode="decimal" aria-label="毛利率（百分比）"><span class="suffix">%</span></span>
+              </label>
+              <div class="formula-strip form-field-wide">
+                <span>有效 CPC = 成本假设 ÷ (1000 × CTR)</span>
+                <span>单均毛利 = AOV × 毛利率</span>
+              </div>
+              <div class="error-banner error-banner-inline form-field-wide" id="unit-error" role="alert" hidden></div>
+            </div>
+            <p class="form-footnote">模型假设每次点击成本固定、转化率与客单价不随预算变化；这与分配器在基准点附近的局部口径一致。</p>
+          </aside>
+
+          <div class="unit-results" id="unit-results">
+            <section class="unit-kpis" aria-label="单元经济摘要">
+              <article class="unit-kpi" id="unit-roas-card">
+                <div class="kpi-head"><span class="kpi-index">ROAS</span><span class="help-dot" title="ROAS = 收入 ÷ 广告花费；盈亏平衡 ROAS = 1 ÷ 毛利率。">?</span></div>
+                <div class="unit-kpi-value" id="unit-kpi-roas">—</div>
+                <div class="unit-kpi-sub" id="unit-kpi-roas-sub">—</div>
+              </article>
+              <article class="unit-kpi" id="unit-roi-card">
+                <div class="kpi-head"><span class="kpi-index">ROI</span><span class="help-dot" title="ROI = 贡献利润 ÷ 广告花费 = (收入 × 毛利率 − 广告花费) ÷ 广告花费。">?</span></div>
+                <div class="unit-kpi-value" id="unit-kpi-roi">—</div>
+                <div class="unit-kpi-sub" id="unit-kpi-roi-sub">—</div>
+              </article>
+              <article class="unit-kpi" id="unit-cac-card">
+                <div class="kpi-head"><span class="kpi-index">CAC</span><span class="help-dot" title="CAC = 广告花费 ÷ 成交订单数；在固定 CVR 假设下也等于 有效 CPC ÷ CVR。">?</span></div>
+                <div class="unit-kpi-value" id="unit-kpi-cac">—</div>
+                <div class="unit-kpi-sub" id="unit-kpi-cac-sub">—</div>
+              </article>
+              <article class="unit-kpi" id="unit-profit-order-card">
+                <div class="kpi-head"><span class="kpi-index">UNIT</span><span class="help-dot" title="单均贡献利润 = 单均毛利 − CAC；尚未扣除固定人力、创意制作等费用。">?</span></div>
+                <div class="unit-kpi-value" id="unit-kpi-profit-order">—</div>
+                <div class="unit-kpi-sub" id="unit-kpi-profit-order-sub">—</div>
+              </article>
+            </section>
+
+            <article class="card funnel-card">
+              <header class="card-head slim-head">
+                <div>
+                  <div class="eyebrow-small">FUNNEL TRACE</div>
+                  <h2>月度漏斗</h2>
+                </div>
+                <span class="mono-tag" id="unit-funnel-tag">—</span>
+              </header>
+              <div class="funnel-strip" id="unit-funnel"></div>
+            </article>
+
+            <div class="unit-detail-grid">
+              <article class="card breakeven-card">
+                <header class="card-head slim-head">
+                  <div>
+                    <div class="eyebrow-small">BREAK-EVEN RAILS</div>
+                    <h2>保本边界</h2>
+                  </div>
+                  <span class="status-pill" id="unit-status-pill">—</span>
+                </header>
+                <div class="safety-meter-wrap">
+                  <div class="safety-meter-head"><span>转化率安全垫</span><span id="cvr-safety-labels">—</span></div>
+                  <div class="safety-meter" id="cvr-safety-meter" role="img" aria-label="当前转化率与保本转化率的位置"></div>
+                </div>
+                <div class="breakeven-grid" id="unit-breakeven-grid"></div>
+              </article>
+
+              <article class="card sensitivity-card">
+                <header class="card-head slim-head">
+                  <div>
+                    <div class="eyebrow-small">SENSITIVITY</div>
+                    <h2>CVR 敏感度</h2>
+                  </div>
+                  <span class="mono-tag">贡献利润 / 月</span>
+                </header>
+                <div class="chart-wrap small-chart" id="unit-curve-wrap">
+                  <svg class="chart-svg" id="unit-curve-svg" viewBox="0 0 620 282" role="img" aria-label="月度贡献利润随点击转化率变化的敏感度曲线"></svg>
+                </div>
+                <p class="chart-caption" id="unit-curve-caption">—</p>
+              </article>
+            </div>
+
+            <section class="warnings-section inline-warnings" id="unit-warnings" aria-live="polite"></section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ EXPERIMENT -->
+      <section class="panel" id="panel-experiment" role="tabpanel" aria-labelledby="tab-btn-experiment" hidden>
+        <div class="section-hero compact-hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> EXPERIMENT LAB · A/B 实验</div>
+            <h1>先决定要看多少，<br><span class="accent-serif">再决定谁赢了。</span></h1>
+            <p class="hero-lede">样本量、实验周期、统计显著性与置信区间放在同一张读数台上。功效不足时，明确告诉你“还不能下结论”。</p>
+          </div>
+          <div class="hero-annotation" aria-label="检验口径">
+            <span class="annotation-label">TEST SPEC</span>
+            <div class="annotation-row"><span>假设</span><strong>双侧检验</strong></div>
+            <div class="annotation-row"><span>分流</span><strong>A : B = 1 : 1</strong></div>
+            <div class="annotation-row"><span>近似</span><strong>正态 · 两比例 z 检验</strong></div>
+          </div>
+        </div>
+
+        <article class="card exp-planner-card">
+          <header class="card-head">
+            <div class="head-with-num">
+              <span class="big-index">01</span>
+              <div>
+                <div class="eyebrow-small">DESIGN THE TEST</div>
+                <h2>实验设计器</h2>
+              </div>
+            </div>
+            <span class="badge-soft">样本量 · 周期 · 功效曲线</span>
+          </header>
+          <div class="exp-plan-grid">
+            <div class="exp-plan-form">
+              <div class="exp-fields-grid">
+                <label class="form-field">
+                  <span class="field-label">基线转化率</span>
+                  <span class="input-shell"><input id="exp-baseline" type="number" min="0" step="0.1" inputmode="decimal" aria-label="基线转化率（百分比）"><span class="suffix">%</span></span>
+                </label>
+                <label class="form-field">
+                  <span class="field-label">最小可检测相对提升 MDE</span>
+                  <span class="input-shell"><input id="exp-mde" type="number" min="0" step="0.5" inputmode="decimal" aria-label="最小可检测相对提升（百分比）"><span class="suffix">%</span></span>
+                </label>
+                <div class="form-field">
+                  <span class="field-label">显著性水平 α</span>
+                  <div class="seg-control" role="group" aria-label="显著性水平 alpha">
+                    <button class="seg-btn exp-alpha-btn" type="button" data-exp-alpha="0.01" aria-pressed="false">1%</button>
+                    <button class="seg-btn exp-alpha-btn is-active" type="button" data-exp-alpha="0.05" aria-pressed="true">5%</button>
+                    <button class="seg-btn exp-alpha-btn" type="button" data-exp-alpha="0.10" aria-pressed="false">10%</button>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <span class="field-label">目标统计功效 Power</span>
+                  <div class="seg-control" role="group" aria-label="目标统计功效">
+                    <button class="seg-btn exp-power-btn is-active" type="button" data-exp-power="0.8" aria-pressed="true">80%</button>
+                    <button class="seg-btn exp-power-btn" type="button" data-exp-power="0.9" aria-pressed="false">90%</button>
+                  </div>
+                </div>
+                <label class="form-field exp-daily-field">
+                  <span class="field-label">日均总访客数 <small>A + B 合计</small></span>
+                  <span class="input-shell"><input id="exp-daily" type="number" min="1" step="100" inputmode="numeric" aria-label="日均总访客数"><span class="suffix">人 / 天</span></span>
+                </label>
+              </div>
+              <p class="form-hint">α 与目标功效会同步到下方读数台，用来判断当前样本是否足够。预计周期按总访客数估计，并补齐到完整自然周。</p>
+              <div class="error-banner error-banner-inline" id="exp-plan-error" role="alert" hidden></div>
+            </div>
+
+            <div class="exp-plan-result" id="exp-plan-result">
+              <div class="exp-number-row">
+                <div class="exp-big">
+                  <span class="exp-big-label">每组样本</span>
+                  <strong id="exp-n-per-arm">—</strong>
+                  <span class="exp-big-unit">人 / 组</span>
+                </div>
+                <div class="exp-big">
+                  <span class="exp-big-label">总样本</span>
+                  <strong id="exp-total-sample">—</strong>
+                  <span class="exp-big-unit">两组之和</span>
+                </div>
+                <div class="exp-big exp-big-accent">
+                  <span class="exp-big-label">预计周期</span>
+                  <strong id="exp-duration">—</strong>
+                  <span class="exp-big-unit" id="exp-duration-unit">建议天数</span>
+                </div>
+              </div>
+              <div class="exp-plan-facts" id="exp-plan-facts"></div>
+              <div class="warnings-section inline-warnings exp-plan-warnings" id="exp-plan-warnings" aria-live="polite"></div>
+              <div class="exp-power-wrap">
+                <div class="chart-head"><span>功效曲线 / POWER CURVE</span><span class="chart-head-note" id="exp-power-note">—</span></div>
+                <div class="chart-wrap" id="exp-power-svg-wrap">
+                  <svg class="chart-svg" id="exp-power-svg" viewBox="0 0 680 300" role="img" aria-label="在计划样本量下，检测不同相对提升时的统计功效曲线"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card exp-readout-card">
+          <header class="card-head readout-head">
+            <div class="head-with-num">
+              <span class="big-index">02</span>
+              <div>
+                <div class="eyebrow-small">READ THE RESULT</div>
+                <h2>读数台</h2>
+              </div>
+            </div>
+            <div class="readout-head-tools">
+              <span class="readout-source" id="exp-readout-source">—</span>
+              <div class="example-buttons" role="group" aria-label="填入演示读数">
+                <button class="btn btn-outline btn-small exp-example-btn" type="button" data-example="underpowered">填入「样本不足」示例</button>
+                <button class="btn btn-outline btn-small exp-example-btn" type="button" data-example="significant">填入「显著胜出」示例</button>
+              </div>
+            </div>
+          </header>
+          <div class="exp-readout-grid">
+            <div class="exp-observed-form">
+              <div class="observed-group">
+                <div class="observed-title"><span class="group-swatch swatch-a" aria-hidden="true"></span><span>对照组 A</span><span class="observed-tag">CONTROL</span></div>
+                <div class="observed-fields">
+                  <label class="form-field">
+                    <span class="field-label">访客数</span>
+                    <span class="input-shell"><input id="exp-control-visitors" type="number" min="1" step="1" inputmode="numeric" aria-label="对照组 A 访客数"><span class="suffix">人</span></span>
+                  </label>
+                  <label class="form-field">
+                    <span class="field-label">转化数</span>
+                    <span class="input-shell"><input id="exp-control-conversions" type="number" min="0" step="1" inputmode="numeric" aria-label="对照组 A 转化数"><span class="suffix">单</span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="observed-group">
+                <div class="observed-title"><span class="group-swatch swatch-b" aria-hidden="true"></span><span>实验组 B</span><span class="observed-tag">VARIANT</span></div>
+                <div class="observed-fields">
+                  <label class="form-field">
+                    <span class="field-label">访客数</span>
+                    <span class="input-shell"><input id="exp-variant-visitors" type="number" min="1" step="1" inputmode="numeric" aria-label="实验组 B 访客数"><span class="suffix">人</span></span>
+                  </label>
+                  <label class="form-field">
+                    <span class="field-label">转化数</span>
+                    <span class="input-shell"><input id="exp-variant-conversions" type="number" min="0" step="1" inputmode="numeric" aria-label="实验组 B 转化数"><span class="suffix">单</span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="exp-context-link">
+                <span class="context-link-label">样本是否足够的判断口径</span>
+                <p>计划 MDE <strong id="exp-link-mde">—</strong> · 目标功效 <strong id="exp-link-power">—</strong> · 显著性 α <strong id="exp-link-alpha">—</strong><span>随上方设计器同步</span></p>
+              </div>
+              <div class="error-banner error-banner-inline" id="exp-analysis-error" role="alert" hidden></div>
+              <p class="form-hint">两比例 z 检验使用合并比例标准误；置信区间使用非合并标准误（Wald）。读数台会额外检查样本比例失衡（SRM）与低格计数。</p>
+            </div>
+
+            <div class="exp-readout-result" id="exp-readout-result">
+              <div class="exp-verdict" id="exp-verdict" aria-live="polite">等待读数…</div>
+              <div class="exp-metrics" id="exp-metrics"></div>
+              <div class="exp-visuals">
+                <div class="inset-card">
+                  <div class="chart-head"><span>提升的置信区间 / FOREST PLOT</span><span class="chart-head-note" id="exp-forest-note">—</span></div>
+                  <div class="chart-wrap forest-wrap">
+                    <svg class="chart-svg" id="exp-forest-svg" viewBox="0 0 680 214" role="img" aria-label="实验组相对对照组的转化率差异及置信区间"></svg>
+                  </div>
+                </div>
+                <div class="inset-card">
+                  <div class="chart-head"><span>转化率对比 / RATES</span><span class="chart-head-note" id="exp-rates-note">—</span></div>
+                  <div class="rate-bars" id="exp-rate-bars"></div>
+                </div>
+              </div>
+              <div class="sample-progress-wrap" id="exp-sample-progress"></div>
+              <div class="warnings-section inline-warnings" id="exp-analysis-warnings" aria-live="polite"></div>
+            </div>
+          </div>
+        </article>
+
+        <section class="field-notes" aria-label="实验纪律">
+          <article class="field-note">
+            <span class="note-index">A</span>
+            <h3>先承诺样本量，再看结果</h3>
+            <p>反复偷看 p 值并在“显著”时停止，会抬高假阳性率。把样本量、周期与 α 写进实验文档，再开始分流。</p>
+          </article>
+          <article class="field-note">
+            <span class="note-index">B</span>
+            <h3>统计显著 ≠ 值得加仓</h3>
+            <p>把相对提升放回单元经济里：只有当增量毛利覆盖获客成本与执行成本时，显著胜出才值得全面放量。</p>
+          </article>
+          <article class="field-note">
+            <span class="note-index">C</span>
+            <h3>先查 SRM，再读 p 值</h3>
+            <p>如果 A/B 流量比例明显偏离 50/50，先排查分流、埋点丢失或版本加载失败。比例失衡下的显著性往往不可信。</p>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-brand"><span class="footer-mark">A/</span> ADLOOM <span class="footer-version">v1.0</span></div>
+      <p class="footer-copy">把预算、单位经济与实验放回同一张桌面。所有计算在本机完成，页面不加载任何第三方脚本或字体。</p>
+      <div class="footer-meta"><span>模型 <code>saturation-v1</code></span><span>实验 <code>normal-approx-v1</code></span><span>MIT · 2026 AdLoom contributors</span></div>
+    </footer>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="boot-overlay" id="boot-overlay" role="status" aria-live="polite">
+    <div class="boot-mark" aria-hidden="true">
+      <svg viewBox="0 0 44 44" role="presentation">
+        <rect x="1" y="1" width="44" height="44" rx="11" fill="#d7ff4f"/>
+        <path d="M11.5 31.5 22 11l10.5 20.5M16.4 24.2h11.2" fill="none" stroke="#0b0e10" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="boot-title">ADLOOM</div>
+    <div class="boot-text" id="boot-text">正在启动本地作战室…</div>
+    <button class="btn btn-outline boot-retry" id="boot-retry" type="button" hidden>重新载入</button>
+  </div>
+
+  <noscript>
+    <div class="noscript">AdLoom 需要启用 JavaScript 才能运行。请启用后刷新页面。</div>
+  </noscript>
+  <script src="/app.js" defer></script>
+</body>
+</html>
